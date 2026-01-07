@@ -1,0 +1,399 @@
+# ====================================================
+# ANALISIS REGRESI LINEAR BERGANDA
+# PREDIKSI PERSENTASE PENDUDUK MISKIN DI INDONESIA
+# ====================================================
+
+# IMPORT SEMUA LIBRARY
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.impute import SimpleImputer
+
+# ====================================================
+# 1. LOAD DAN PREPROCESSING DATASET
+# ====================================================
+print("="*70)
+print("ANALISIS REGRESI LINEAR BERGANDA")
+print("PREDIKSI PERSENTASE PENDUDUK MISKIN")
+print("="*70)
+
+# Load dataset
+df = pd.read_csv('Klasifikasi Tingkat Kemiskinan di Indonesia.csv', delimiter=';', decimal=',')
+
+print("\n📊 1. LOADING DATASET:")
+print("-"*40)
+print(f"✅ Jumlah data: {len(df)} kabupaten/kota")
+print(f"✅ Jumlah kolom: {len(df.columns)}")
+print(f"✅ Provinsi: {df['Provinsi'].nunique()} provinsi")
+
+# Preprocessing - hapus kolom non-numerik
+df_regresi = df.drop(columns=['Provinsi', 'Kab/Kota', 'Klasifikasi Kemiskinan'])
+
+# Konversi koma ke titik untuk angka desimal
+for col in df_regresi.columns:
+    df_regresi[col] = df_regresi[col].astype(str).str.replace(',', '.').astype(float)
+
+print("\n📝 2. PREPROCESSING DATA:")
+print("-"*40)
+print("Kolom yang digunakan dalam analisis:")
+for i, col in enumerate(df_regresi.columns, 1):
+    print(f"{i:2}. {col}")
+
+# ====================================================
+# 2. CEK DAN HANDLE MISSING VALUES
+# ====================================================
+print(f"\n🔍 3. CEK MISSING VALUES:")
+print("-"*40)
+
+# Cek jumlah missing values per kolom
+missing_values = df_regresi.isnull().sum()
+print("Jumlah missing values per kolom:")
+for col, count in missing_values.items():
+    if count > 0:
+        print(f"  {col}: {count} missing values ({count/len(df_regresi)*100:.2f}%)")
+
+# Jika ada missing values, kita handle
+if missing_values.sum() > 0:
+    print(f"\n⚠️ Ditemukan {missing_values.sum()} missing values")
+    print("Menggunakan SimpleImputer untuk mengisi nilai yang hilang...")
+    
+    # Gunakan imputer untuk mengisi NaN dengan mean
+    imputer = SimpleImputer(strategy='mean')
+    df_regresi_imputed = pd.DataFrame(imputer.fit_transform(df_regresi), 
+                                     columns=df_regresi.columns)
+    
+    print("✅ Missing values sudah dihandle dengan mean imputation")
+else:
+    df_regresi_imputed = df_regresi.copy()
+    print("✅ Tidak ada missing values ditemukan")
+
+# ====================================================
+# 3. MEMISAHKAN FITUR DAN TARGET
+# ====================================================
+target_col = 'Persentase Penduduk Miskin (P0) Menurut Kabupaten/Kota (Persen)'
+X = df_regresi_imputed.drop(columns=[target_col]).values
+y = df_regresi_imputed[target_col].values
+
+feature_names = list(df_regresi_imputed.columns)
+feature_names.remove(target_col)
+
+print(f"\n🎯 4. STRUKTUR DATA:")
+print("-"*40)
+print(f"📌 Target (y): '{target_col}'")
+print(f"📌 Jumlah Fitur (X): {len(feature_names)} variabel")
+print(f"📌 Dimensi X: {X.shape}")
+print(f"📌 Dimensi y: {y.shape}")
+
+# Cek lagi apakah ada NaN setelah imputation
+print(f"\n✅ Cek NaN setelah preprocessing:")
+print(f"   NaN di X: {np.isnan(X).sum()}")
+print(f"   NaN di y: {np.isnan(y).sum()}")
+
+# ====================================================
+# 4. STATISTIK DESKRIPTIF
+# ====================================================
+print(f"\n📈 5. STATISTIK DESKRIPTIF:")
+print("-"*40)
+print(f"📊 Persentase Miskin - Minimum: {y.min():.2f}%")
+print(f"📊 Persentase Miskin - Maksimum: {y.max():.2f}%")
+print(f"📊 Persentase Miskin - Rata-rata: {y.mean():.2f}%")
+print(f"📊 Persentase Miskin - Median: {np.median(y):.2f}%")
+print(f"📊 Persentase Miskin - Standar Deviasi: {y.std():.2f}%")
+
+# ====================================================
+# 5. SPLIT DATA TRAIN-TEST
+# ====================================================
+print(f"\n🔀 6. SPLIT DATA (75% Latih, 25% Uji):")
+print("-"*40)
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+
+print(f"✅ Data Latih: {X_train.shape[0]} data ({X_train.shape[0]/len(X)*100:.1f}%)")
+print(f"✅ Data Uji: {X_test.shape[0]} data ({X_test.shape[0]/len(X)*100:.1f}%)")
+print(f"📊 Persentase Miskin Rata-rata Data Latih: {y_train.mean():.2f}%")
+print(f"📊 Persentase Miskin Rata-rata Data Uji: {y_test.mean():.2f}%")
+
+# ====================================================
+# 6. TRAINING MODEL REGRESI LINEAR BERGANDA
+# ====================================================
+print(f"\n🤖 7. TRAINING MODEL REGRESI LINEAR BERGANDA:")
+print("-"*40)
+
+regressor = LinearRegression()
+regressor.fit(X_train, y_train)
+
+print("✅ Model regresi berhasil dilatih!")
+print(f"📌 Koefisien (β): {len(regressor.coef_)} parameter")
+print(f"📌 Intercept (β₀): {regressor.intercept_:.4f}")
+print(f"📌 Persamaan Regresi: y = {regressor.intercept_:.4f} ", end="")
+for i, coef in enumerate(regressor.coef_[:3]):  # Tampilkan 3 koefisien pertama saja
+    print(f"+ ({coef:.4f} * X{i+1}) ", end="")
+print("+ ...")
+
+# ====================================================
+# 7. EVALUASI MODEL
+# ====================================================
+print(f"\n\n📊 8. EVALUASI MODEL:")
+print("-"*40)
+
+# Prediksi data uji
+y_pred = regressor.predict(X_test)
+
+# Hitung metrik evaluasi
+r2 = r2_score(y_test, y_pred)
+mae = mean_absolute_error(y_test, y_pred)
+rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+
+print(f"✅ R-Squared (R²): {r2:.4f}")
+print(f"✅ Mean Absolute Error (MAE): {mae:.4f}%")
+print(f"✅ Root Mean Squared Error (RMSE): {rmse:.4f}%")
+
+# Interpretasi R²
+if r2 >= 0.7:
+    r2_interp = "⭐ Sangat Baik"
+elif r2 >= 0.5:
+    r2_interp = "👍 Baik"
+elif r2 >= 0.3:
+    r2_interp = "👌 Cukup"
+else:
+    r2_interp = "⚠️ Kurang"
+    
+print(f"\n📈 Interpretasi R² ({r2:.2%}): {r2_interp}")
+print(f"💡 Model menjelaskan {r2:.2%} variasi dalam persentase penduduk miskin")
+print(f"💡 Error rata-rata prediksi: ±{mae:.2f}% dari nilai sebenarnya")
+
+# ====================================================
+# 8. ANALISIS KOEFISIEN (PENGARUH FITUR)
+# ====================================================
+print(f"\n🔍 9. ANALISIS PENGARUH FITUR:")
+print("-"*40)
+
+# Buat dataframe koefisien
+coef_df = pd.DataFrame({
+    'Fitur': feature_names,
+    'Koefisien (β)': regressor.coef_,
+    'Pengaruh': ['⬇️ Menurunkan' if c < 0 else '⬆️ Meningkatkan' for c in regressor.coef_],
+    '|Koefisien|': [abs(c) for c in regressor.coef_]
+})
+
+print("📋 Koefisien Regresi (Urutan Besar Pengaruh):")
+print(coef_df.sort_values('|Koefisien|', ascending=False).head(10).to_string(index=False))
+
+print("\n📌 Keterangan:")
+print("- Koefisien negatif (⬇️): Menurunkan persentase kemiskinan")
+print("- Koefisien positif (⬆️): Meningkatkan persentase kemiskinan")
+print("- Semakin besar |koefisien|, semakin kuat pengaruhnya")
+
+print(f"\n🏆 3 FITUR PALING BERPENGARUH MENURUNKAN KEMISKINAN:")
+top_neg = coef_df[coef_df['Koefisien (β)'] < 0].sort_values('Koefisien (β)').head(3)
+for idx, row in top_neg.iterrows():
+    print(f"  {row['Fitur'][:40]}...: {row['Koefisien (β)']:.4f}")
+
+print(f"\n⚠️ 3 FITUR PALING BERPENGARUH MENINGKATKAN KEMISKINAN:")
+top_pos = coef_df[coef_df['Koefisien (β)'] > 0].sort_values('Koefisien (β)', ascending=False).head(3)
+for idx, row in top_pos.iterrows():
+    print(f"  {row['Fitur'][:40]}...: {row['Koefisien (β)']:.4f}")
+
+# ====================================================
+# 9. PREDIKSI DATA BARU (CONTOH APLIKASI)
+# ====================================================
+print(f"\n🎯 10. CONTOH PREDIKSI DATA BARU:")
+print("-"*40)
+
+print("🔹 Contoh 1: Daerah Berkembang (Karakteristik Baik)")
+data1 = np.array([[11.0, 12000, 75.0, 72.0, 90.0, 95.0, 4.0, 68.0, 12000000]])
+pred1 = regressor.predict(data1)[0]
+print(f"  • Rata Lama Sekolah: 11.0 tahun")
+print(f"  • Pengeluaran per Kapita: Rp 12.000.000")
+print(f"  • IPM: 75.0")
+print(f"  • Umur Harapan Hidup: 72 tahun")
+print(f"  • Akses Sanitasi: 90%, Air Minum: 95%")
+print(f"  • Pengangguran: 4%, Partisipasi Kerja: 68%")
+print(f"  • PDRB: Rp 12.000.000.000")
+print(f"  🔮 Prediksi Persentase Miskin: {pred1:.2f}%")
+print(f"  💡 Kategori: {'Rendah' if pred1 < 10 else 'Sedang' if pred1 < 20 else 'Tinggi'}")
+
+print("\n🔹 Contoh 2: Daerah Menengah")
+data2 = np.array([[8.5, 8500, 68.5, 67.0, 75.0, 80.0, 6.0, 70.0, 5000000]])
+pred2 = regressor.predict(data2)[0]
+print(f"  • Rata Lama Sekolah: 8.5 tahun")
+print(f"  • Pengeluaran per Kapita: Rp 8.500.000")
+print(f"  • IPM: 68.5")
+print(f"  • Umur Harapan Hidup: 67 tahun")
+print(f"  • Akses Sanitasi: 75%, Air Minum: 80%")
+print(f"  • Pengangguran: 6%, Partisipasi Kerja: 70%")
+print(f"  • PDRB: Rp 5.000.000.000")
+print(f"  🔮 Prediksi Persentase Miskin: {pred2:.2f}%")
+print(f"  💡 Kategori: {'Rendah' if pred2 < 10 else 'Sedang' if pred2 < 20 else 'Tinggi'}")
+
+print("\n🔹 Contoh 3: Daerah Perlu Perhatian")
+data3 = np.array([[6.0, 6000, 62.0, 64.0, 50.0, 60.0, 8.0, 75.0, 2000000]])
+pred3 = regressor.predict(data3)[0]
+print(f"  • Rata Lama Sekolah: 6.0 tahun")
+print(f"  • Pengeluaran per Kapita: Rp 6.000.000")
+print(f"  • IPM: 62.0")
+print(f"  • Umur Harapan Hidup: 64 tahun")
+print(f"  • Akses Sanitasi: 50%, Air Minum: 60%")
+print(f"  • Pengangguran: 8%, Partisipasi Kerja: 75%")
+print(f"  • PDRB: Rp 2.000.000.000")
+print(f"  🔮 Prediksi Persentase Miskin: {pred3:.2f}%")
+print(f"  💡 Kategori: {'Rendah' if pred3 < 10 else 'Sedang' if pred3 < 20 else 'Tinggi'}")
+
+print("\n🔹 Contoh 4: Prediksi Custom")
+print("  Untuk prediksi data Anda sendiri, gunakan kode berikut:")
+print("  data_custom = np.array([[nilai1, nilai2, ..., nilai9]])")
+print("  prediksi = regressor.predict(data_custom)")
+print("  print(f'Prediksi: {prediksi[0]:.2f}%')")
+
+# ====================================================
+# 10. VISUALISASI HASIL
+# ====================================================
+print(f"\n📊 11. VISUALISASI HASIL:")
+print("-"*40)
+print("⏳ Membuat visualisasi...")
+
+plt.figure(figsize=(18, 12))
+plt.suptitle('ANALISIS REGRESI LINEAR BERGANDA - PREDIKSI PERSENTASE KEMISKINAN', 
+             fontsize=16, fontweight='bold', y=1.02)
+
+# Plot 1: Aktual vs Prediksi
+plt.subplot(2, 3, 1)
+plt.scatter(y_test, y_pred, alpha=0.7, color='blue', s=50, edgecolors='black', linewidth=0.5)
+plt.plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()], 'r--', lw=2, label='Garis Ideal')
+plt.xlabel('Persentase Miskin Aktual (%)', fontsize=10)
+plt.ylabel('Persentase Miskin Prediksi (%)', fontsize=10)
+plt.title(f'Aktual vs Prediksi\nR² = {r2:.4f}', fontsize=12, fontweight='bold')
+plt.grid(True, alpha=0.3)
+plt.legend()
+
+# Plot 2: Residual Plot
+plt.subplot(2, 3, 2)
+residuals = y_test - y_pred
+plt.scatter(y_pred, residuals, alpha=0.7, color='green', s=50, edgecolors='black', linewidth=0.5)
+plt.axhline(y=0, color='red', linestyle='--', linewidth=2, label='Zero Error')
+plt.xlabel('Prediksi Persentase Miskin (%)', fontsize=10)
+plt.ylabel('Residual (Aktual - Prediksi)', fontsize=10)
+plt.title(f'Plot Residual\nMAE = {mae:.2f}%', fontsize=12, fontweight='bold')
+plt.grid(True, alpha=0.3)
+plt.legend()
+
+# Plot 3: Distribusi Error
+plt.subplot(2, 3, 3)
+plt.hist(residuals, bins=20, color='purple', edgecolor='black', alpha=0.7)
+plt.axvline(x=0, color='red', linestyle='--', linewidth=2, label='Mean Error')
+plt.axvline(x=residuals.mean(), color='green', linestyle='-', linewidth=2, label=f'Mean = {residuals.mean():.2f}')
+plt.xlabel('Error (Aktual - Prediksi)', fontsize=10)
+plt.ylabel('Frekuensi', fontsize=10)
+plt.title(f'Distribusi Error\nRMSE = {rmse:.2f}%', fontsize=12, fontweight='bold')
+plt.legend()
+
+# Plot 4: Koefisien Regresi (Horizontal Bar)
+plt.subplot(2, 3, 4)
+top_features = coef_df.sort_values('|Koefisien|', ascending=False).head(8)
+colors = ['#FF6B6B' if x < 0 else '#4ECDC4' for x in top_features['Koefisien (β)']]
+y_pos = np.arange(len(top_features))
+plt.barh(y_pos, top_features['Koefisien (β)'], color=colors, edgecolor='black')
+plt.yticks(y_pos, [f[:25]+'...' for f in top_features['Fitur']], fontsize=9)
+plt.xlabel('Nilai Koefisien (β)', fontsize=10)
+plt.title('8 Fitur dengan Pengaruh Terbesar', fontsize=12, fontweight='bold')
+plt.axvline(x=0, color='black', linestyle='-', linewidth=0.5)
+# Tambah nilai koefisien di bar
+for i, v in enumerate(top_features['Koefisien (β)']):
+    plt.text(v, i, f' {v:.4f}', va='center', fontsize=8, 
+             color='white' if abs(v) > abs(top_features['Koefisien (β)']).max()/2 else 'black')
+
+# Plot 5: Prediksi vs Index
+plt.subplot(2, 3, 5)
+plt.scatter(range(len(y_test)), y_test, alpha=0.7, label='Aktual', s=60, marker='o')
+plt.scatter(range(len(y_pred)), y_pred, alpha=0.7, label='Prediksi', s=30, marker='x')
+plt.xlabel('Index Data Uji', fontsize=10)
+plt.ylabel('Persentase Miskin (%)', fontsize=10)
+plt.title('Perbandingan Aktual vs Prediksi', fontsize=12, fontweight='bold')
+plt.legend()
+plt.grid(True, alpha=0.3)
+
+# Plot 6: Correlation dengan Target
+plt.subplot(2, 3, 6)
+# Hitung korelasi dengan target
+corr_with_target = pd.DataFrame(X_train, columns=feature_names)
+corr_with_target['TARGET'] = y_train
+corr_target = corr_with_target.corr()['TARGET'].drop('TARGET').sort_values()
+
+plt.barh(range(len(corr_target)), corr_target.values, 
+         color=['#FF6B6B' if x < 0 else '#4ECDC4' for x in corr_target.values])
+plt.yticks(range(len(corr_target)), [f[:20]+'...' for f in corr_target.index], fontsize=9)
+plt.xlabel('Korelasi dengan Persentase Miskin', fontsize=10)
+plt.title('Korelasi Fitur dengan Target', fontsize=12, fontweight='bold')
+plt.axvline(x=0, color='black', linestyle='-', linewidth=0.5)
+# Tambah nilai korelasi
+for i, v in enumerate(corr_target.values):
+    plt.text(v, i, f' {v:.3f}', va='center', fontsize=8)
+
+plt.tight_layout()
+plt.show()
+
+print("✅ Visualisasi selesai!")
+
+# ====================================================
+# 11. KESIMPULAN DAN REKOMENDASI
+# ====================================================
+print(f"\n" + "="*70)
+print("📋 KESIMPULAN DAN REKOMENDASI")
+print("="*70)
+print(f"📊 HASIL ANALISIS:")
+print(f"   • Model regresi menggunakan {len(feature_names)} variabel prediktor")
+print(f"   • Performa model: R² = {r2:.4f} ({r2_interp})")
+print(f"   • Error prediksi rata-rata: ±{mae:.2f}%")
+print(f"   • Model valid untuk {X_test.shape[0]} data uji")
+
+print(f"\n🎯 FITUR PENTING PENURUN KEMISKINAN:")
+for idx, row in top_neg.iterrows():
+    print(f"   • {row['Fitur'][:35]}... (β = {row['Koefisien (β)']:.4f})")
+
+print(f"\n⚠️ FAKTOR PENINGKAT KEMISKINAN:")
+for idx, row in top_pos.iterrows():
+    print(f"   • {row['Fitur'][:35]}... (β = {row['Koefisien (β)']:.4f})")
+
+print(f"\n💡 REKOMENDASI KEBIJAKAN:")
+print(f"   1. Fokus pada peningkatan {top_neg.iloc[0]['Fitur'][:25]}...")
+print(f"   2. Kendalikan faktor {top_pos.iloc[0]['Fitur'][:25]}...")
+print(f"   3. Prioritaskan daerah dengan karakteristik seperti Contoh 3")
+
+print(f"\n🔮 APLIKASI MODEL:")
+print(f"   • Prediksi dampak kebijakan sosial-ekonomi")
+print(f"   • Estimasi kebutuhan anggaran penanggulangan kemiskinan")
+print(f"   • Identifikasi daerah prioritas")
+
+print(f"\n📁 INFO TEKNIS:")
+print(f"   • Data awal: {len(df)} observasi")
+print(f"   • Missing values dihandle dengan mean imputation")
+print(f"   • Random state: 42 (reproducible)")
+
+print("="*70)
+print("✅ ANALISIS REGRESI LINEAR BERGANDA SELESAI")
+print("="*70)
+
+# ====================================================
+# 12. EKSPOR MODEL (OPSIONAL)
+# ====================================================
+print(f"\n💾 12. EKSPOR MODEL (OPSIONAL):")
+print("-"*40)
+print("Untuk menyimpan model untuk penggunaan future:")
+print("""
+import joblib
+joblib.dump(regressor, 'model_regresi_kemiskinan.pkl')
+print("Model berhasil disimpan sebagai 'model_regresi_kemiskinan.pkl'")
+""")
+
+print(f"\nUntuk load model:")
+print("""
+model_loaded = joblib.load('model_regresi_kemiskinan.pkl')
+prediksi_baru = model_loaded.predict(data_baru)
+""")
+
+print("\n" + "="*70)
+print("🎉 ANALISIS SELESAI! Model siap digunakan.")
+print("="*70)
